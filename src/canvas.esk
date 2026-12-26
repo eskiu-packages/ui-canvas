@@ -90,7 +90,7 @@ Result<CanvasImage, string> Canvas_image_rgba(*Canvas self, int width, int heigh
 // An image on the GPU, its size in pixels.
 struct CanvasImage { GpuTexture texture; int width; int height; }
 
-struct _CanvasDraw { *CanvasImage image; bool nearest; uint32 first; uint32 count; }
+struct _CanvasDraw { GpuTexture texture; bool nearest; uint32 first; uint32 count; }
 
 // A canvas drawing on the GPU: its pipeline, samplers, the frame's batch of vertices and
 // draws, and the transform stack. Made by canvas_new, freed with Canvas_release.
@@ -334,10 +334,10 @@ void _canvas_quad(*Canvas self, *CanvasImage image, bool nearest, CanvasRect src
     if (!self.drawing) { return; }
     uint32 first = (uint32)(self.batch.size / 8);
     int last = self.draws.size - 1;
-    if (last >= 0 && self.draws.data[last].image == image && self.draws.data[last].nearest == nearest) {
+    if (last >= 0 && self.draws.data[last].texture.view == image.texture.view && self.draws.data[last].nearest == nearest) {
         self.draws.data[last].count += 6;
     } else {
-        self.draws.push(_CanvasDraw{image, nearest, first, 6});
+        self.draws.push(_CanvasDraw{image.texture, nearest, first, 6});
     }
     float[4] color = {(float)((tint >> 24) & 255) / 255, (float)((tint >> 16) & 255) / 255,
         (float)((tint >> 8) & 255) / 255, (float)(tint & 255) / 255 * alpha};
@@ -416,7 +416,7 @@ Result<int, string> Canvas_end(*Canvas self) {
     GpuPass pass = self.gpu.pass(self.target, self.clear, null);
     for (i in 0..self.draws.size) {
         _CanvasDraw draw = self.draws.data[i];
-        self.pipeline.bind_texture(0, &draw.image.texture);
+        self.pipeline.bind_texture(0, &draw.texture);
         self.pipeline.bind_sampler(1, draw.nearest ? &self.nearest : &self.linear);
         _gpu_pass_setup(&pass, &self.pipeline, &self.vertices);
         wgpuRenderPassEncoderDraw(pass.pass, draw.count, 1, draw.first, 0);

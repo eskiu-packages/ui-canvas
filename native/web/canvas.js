@@ -5,7 +5,6 @@
 mergeInto(LibraryManager.library, {
   $eskiuCanvasState: function() {
     const state = globalThis.eskiuCanvas ??= {views: new Map(), images: new Map(), next: 1};
-    state.scratch ??= document.createElement('canvas');
     return state;
   },
   $eskiuCanvasColor: function(rgba) {
@@ -31,6 +30,7 @@ mergeInto(LibraryManager.library, {
     if (!image) return;
     const pixels = new Uint8ClampedArray(HEAPU8.slice(rgba, rgba + image.width * image.height * 4));
     image.getContext('2d').putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
+    image.eskiuTints = null;
   },
   canvas_web_image_release__deps: ['$eskiuCanvasState'],
   canvas_web_image_release: function(id) { eskiuCanvasState().images.delete(id); },
@@ -58,24 +58,31 @@ mergeInto(LibraryManager.library, {
     const context = element.getContext('2d');
     tint >>>= 0;
     if ((tint | 255) >>> 0 !== 0xffffffff) {
-      // The cell multiplied by the tint's color, keeping the image's alpha.
+      // The cell multiplied by the tint's color, keeping the image's alpha: pixel by pixel, as
+      // the 'multiply' of a canvas lightens what is translucent. The last ones are kept.
       const w = Math.max(1, Math.ceil(Math.abs(sw))), h = Math.max(1, Math.ceil(Math.abs(sh)));
-      const scratch = state.scratch;
-      if (scratch.width < w) scratch.width = w;
-      if (scratch.height < h) scratch.height = h;
-      const s = scratch.getContext('2d');
-      s.setTransform(1, 0, 0, 1, 0, 0);
-      s.clearRect(0, 0, w, h);
-      s.imageSmoothingEnabled = false;
-      s.globalCompositeOperation = 'source-over';
-      s.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
-      s.globalCompositeOperation = 'multiply';
-      s.fillStyle = eskiuCanvasColor((tint & 0xffffff00) | 255);
-      s.fillRect(0, 0, w, h);
-      s.globalCompositeOperation = 'destination-in';
-      s.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
-      s.globalCompositeOperation = 'source-over';
-      source = scratch;
+      const key = `${sx} ${sy} ${sw} ${sh} ${tint >>> 8}`;
+      const tints = source.eskiuTints ??= new Map();
+      let cell = tints.get(key);
+      if (!cell) {
+        cell = document.createElement('canvas');
+        cell.width = w;
+        cell.height = h;
+        const s = cell.getContext('2d', {willReadFrequently: true});
+        s.imageSmoothingEnabled = false;
+        s.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
+        const data = s.getImageData(0, 0, w, h), p = data.data;
+        const r = tint >>> 24, g = (tint >>> 16) & 255, b = (tint >>> 8) & 255;
+        for (let i = 0; i < p.length; i += 4) {
+          p[i] = p[i] * r / 255;
+          p[i + 1] = p[i + 1] * g / 255;
+          p[i + 2] = p[i + 2] * b / 255;
+        }
+        s.putImageData(data, 0, 0);
+        if (tints.size >= 64) tints.delete(tints.keys().next().value);
+        tints.set(key, cell);
+      }
+      source = cell;
       sx = 0; sy = 0; sw = w; sh = h;
     }
     context.imageSmoothingEnabled = !nearest;
