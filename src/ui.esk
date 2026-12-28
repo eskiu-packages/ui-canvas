@@ -9,8 +9,8 @@
 // The canvas is in points, like the layout, and is cleared to transparent before each draw.
 // Images are made from the canvas the callback gets (canvas.image_decode, image_rgba), the
 // first time it runs; the canvas, and what was made from it, lives as long as the view's
-// surface (a (0, 0) resize on Android drops it). On iOS and Android it draws with the GPU;
-// on the web (and the desktop, which runs the web build) with the browser's Canvas 2D on a
+// surface (a (0, 0) resize on Android drops it). It draws with the GPU,
+// except on the web (and a desktop build with --webview), with the browser's Canvas 2D on a
 // <canvas> element: the same calls, PNG and JPEG images.
 
 import <io>;
@@ -19,7 +19,7 @@ import <result>;
 import <ui>;
 import <gpu/ui>;
 
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
 import <gpu/raw>;
 import <gpu/core>;
 import <gpu/render>;
@@ -31,14 +31,14 @@ import <canvas>;
 
 struct _CanvasHost {
     fn(*Canvas, Tick)->void draw;
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
     Gpu gpu;
     bool has_gpu;
     GpuSurface surface;
     bool has_surface;
     Canvas canvas;
     bool has_canvas;
-#elif defined(__wasm__)
+#else
     Canvas canvas;
     bool has_canvas;
     int view;
@@ -51,7 +51,7 @@ struct _CanvasHost {
 
 void _canvas_release_draw(escaping fn(*Canvas, Tick)->void draw) { free_closure(draw); }
 
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
 void _canvas_drop_surface(*_CanvasHost host) {
     if (host.has_canvas) { host.canvas.release(); host.has_canvas = false; }
     if (host.has_surface) { host.surface.release(); host.has_surface = false; }
@@ -129,10 +129,10 @@ void CanvasView(Style style, bool running, escaping fn(*Canvas, Tick)->void draw
         host = alloc<_CanvasHost>(1);
         slot.data = host;
         slot.dispose = void() {
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
             _canvas_drop_surface(host);
             if (host.has_gpu) { host.gpu.release(); }
-#elif defined(__wasm__)
+#else
             if (host.has_canvas) { host.canvas.release(); }
 #endif
             _canvas_release_draw(host.draw);
@@ -146,7 +146,7 @@ void CanvasView(Style style, bool running, escaping fn(*Canvas, Tick)->void draw
     Window window = ui_window();
     host.scale = window.scale > 0 ? window.scale / 100.0 : 1.0;
     use_gpu_surface(void(uint32 width, uint32 height) {
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
         if (width == 0 || height == 0) { _canvas_drop_surface(host); host.width = 0; host.height = 0; return; }
         if (host.has_surface && (width != host.width || height != host.height)) { host.surface.configure(width, height); }
         host.width = width;
@@ -171,7 +171,7 @@ void CanvasView(Style style, bool running, escaping fn(*Canvas, Tick)->void draw
     NativeView(style, "canvas", void(string name, string payload) {});
 #else
     use_frame(running, void(Tick tick) {
-#if defined(__ANDROID__) || defined(TARGET_OS_IPHONE)
+#ifndef __wasm__
         _canvas_draw(host, tick);
 #endif
     });

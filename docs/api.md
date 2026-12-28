@@ -328,8 +328,8 @@ CanvasView(Style{grow: 1}, playing.get(), void(*Canvas canvas, Tick tick) {
 The canvas is in points, like the layout, and is cleared to transparent before each draw.
 Images are made from the canvas the callback gets (canvas.image_decode, image_rgba), the
 first time it runs; the canvas, and what was made from it, lives as long as the view's
-surface (a (0, 0) resize on Android drops it). On iOS and Android it draws with the GPU;
-on the web (and the desktop, which runs the web build) with the browser's Canvas 2D on a
+surface (a (0, 0) resize on Android drops it). It draws with the GPU,
+except on the web (and a desktop build with --webview), with the browser's Canvas 2D on a
 `<canvas>` element: the same calls, PNG and JPEG images.
 
 ### CanvasView

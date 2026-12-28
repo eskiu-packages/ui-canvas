@@ -76,8 +76,8 @@ free(path);
 
 `CanvasView(style, running, draw)` is a view whose canvas is drawn by `draw` once per display
 frame (ui's `use_frame`) while `running`, and once each time the view gets a new size. The
-canvas is in points, like the layout. On iOS and Android it is a `GpuView` drawn with WebGPU;
-on the web (and the desktop, which runs the web build) a `<canvas>` element drawn with the
+canvas is in points, like the layout. It is a `GpuView` drawn with WebGPU, on the
+desktop too; on the web (and in a desktop build with `--webview`) a `<canvas>` element drawn with the
 browser's Canvas 2D, through the same calls: one browser call per draw rather than batches,
 a tint through a scratch canvas, and PNG and JPEG images (the browser decodes nothing
 synchronously).
