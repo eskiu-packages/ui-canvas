@@ -12,7 +12,8 @@ uint8_t *canvas_native_decode(const uint8_t *data, int64_t len, int *width, int 
     uint8_t *pixels = NULL;
     if (image) {
         size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
-        pixels = (uint8_t *)calloc(w * h, 4);
+        // At most 64 megapixels (256 MB): past what a phone's GPU takes.
+        if (w <= 16384 && h <= 16384 && w * h <= 64 * 1024 * 1024) pixels = (uint8_t *)calloc(w * h, 4);
         CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
         CGContextRef context = pixels ? CGBitmapContextCreate(pixels, w, h, 8, w * 4, space,
             kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big) : NULL;

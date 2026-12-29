@@ -52,7 +52,8 @@ uint8_t *canvas_native_decode(const uint8_t *data, int64_t len, int *width, int 
     int32_t w = api.width(info), h = api.height(info);
     uint8_t *pixels = NULL;
     // ANDROID_BITMAP_FORMAT_RGBA_8888 is 1; success is 0.
-    if (w > 0 && h > 0 && api.format(decoder, 1) == 0 && api.unpremultiplied(decoder, true) == 0) {
+    if (w > 0 && h > 0 && w <= 16384 && h <= 16384 && (int64_t)w * h <= 64 * 1024 * 1024 &&
+        api.format(decoder, 1) == 0 && api.unpremultiplied(decoder, true) == 0) {
         size_t stride = (size_t)w * 4;
         if (api.stride(decoder) <= stride) {
             pixels = (uint8_t *)malloc(stride * (size_t)h);
